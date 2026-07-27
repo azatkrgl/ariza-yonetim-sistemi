@@ -14,7 +14,7 @@
 	<name>arizasistemi</name>
 	<description>Fabrika Ariza Yonetim Sistemi</description>
 	<properties>
-		<java.version>21</java.version>
+		<java.version>17</java.version>
 	</properties>
 	<dependencies>
 		<!-- Spring Boot Web -->

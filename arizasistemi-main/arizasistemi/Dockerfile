@@ -16,13 +16,13 @@ COPY src ./src
 RUN ./mvnw clean package -DskipTests
 
 # 2. Aşama: Çalıştırma (Run) Aşaması
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 
 # İlk aşamada üretilen jar dosyasını çalışma dizinine kopyala
 COPY --from=build /app/target/*.jar app.jar
 
-# Uygulamanın çalışacağı port (Render otomatik ayarlar ama standart olarak bırakılır)
+# Uygulamanın çalışacağı port
 EXPOSE 8080
 
 # Uygulamayı başlat

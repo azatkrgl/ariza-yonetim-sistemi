@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: ariza-yonetim-sistemi
+    env: java
+    region: frankfurt
+    plan: free
+    buildCommand: "./mvnw clean package"
+    startCommand: "java -jar target/arizasistemi-0.0.1-SNAPSHOT.jar"
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+      - value: production

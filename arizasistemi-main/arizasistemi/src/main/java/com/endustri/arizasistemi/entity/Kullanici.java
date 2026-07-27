@@ -12,26 +12,35 @@ public class Kullanici {
     private String sicilNo; 
 
     private String adSoyad;
+    private String bolum; // Yeni eklenen bölüm alanı
     private String sifre;
     private String rol; 
 
     public Kullanici() {}
 
-    public Kullanici(String sicilNo, String adSoyad, String sifre, String rol) {
+    public Kullanici(String sicilNo, String adSoyad, String bolum, String sifre, String rol) {
         this.sicilNo = sicilNo;
         this.adSoyad = adSoyad;
+        this.bolum = bolum;
         this.sifre = sifre;
         this.rol = rol;
     }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+    
     public String getSicilNo() { return sicilNo; }
     public void setSicilNo(String sicilNo) { this.sicilNo = sicilNo; }
+    
     public String getAdSoyad() { return adSoyad; }
     public void setAdSoyad(String adSoyad) { this.adSoyad = adSoyad; }
+
+    public String getBolum() { return bolum; }
+    public void setBolum(String bolum) { this.bolum = bolum; }
+
     public String getSifre() { return sifre; }
     public void setSifre(String sifre) { this.sifre = sifre; }
+    
     public String getRol() { return rol; }
     public void setRol(String rol) { this.rol = rol; }
 }

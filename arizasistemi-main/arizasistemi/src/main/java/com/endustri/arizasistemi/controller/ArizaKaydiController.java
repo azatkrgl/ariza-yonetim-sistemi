@@ -34,13 +34,20 @@ public class ArizaKaydiController {
         return "login";
     }
 
+    // 3 Farklı Rolün Kesin Yönlendirme Mantığı
     @PostMapping("/login-kontrol")
     public String loginKontrol(@RequestParam String sicilNo, @RequestParam String sifre, HttpSession session, Model model) {
         Kullanici aktifKullanici = kullaniciRepository.findBySicilNoAndSifre(sicilNo, sifre);
         if (aktifKullanici != null) {
             session.setAttribute("aktifKullanici", aktifKullanici);
-            if ("ADMIN".equals(aktifKullanici.getRol())) return "redirect:/admin";
-            else return "redirect:/calisan";
+            
+            if ("ADMIN".equals(aktifKullanici.getRol())) {
+                return "redirect:/admin/super-admin"; // 3. Süper Admin: Sadece admin paneline gider
+            } else if ("TEKNIK".equals(aktifKullanici.getRol())) {
+                return "redirect:/admin"; // 2. Yönetici/Teknik: Arıza yönetim paneline gider
+            } else {
+                return "redirect:/calisan"; // 1. Çalışan: Kayıt ekranına gider
+            }
         } else {
             model.addAttribute("hata", "Sicil No veya Şifre Hatalı!"); 
             return "login";
@@ -53,10 +60,11 @@ public class ArizaKaydiController {
         return "redirect:/login";
     }
 
+    // --- 1. ÇALIŞAN MODU ---
     @GetMapping("/calisan")
     public String calisanEkrani(Model model, HttpSession session) {
         Kullanici kullanici = (Kullanici) session.getAttribute("aktifKullanici");
-        if (kullanici == null || !"CALISAN".equals(kullanici.getRol())) return "redirect:/login";
+        if (kullanici == null || !"USER".equals(kullanici.getRol())) return "redirect:/login";
         model.addAttribute("arizaKaydi", new ArizaKaydi());
         return "calisan";
     }
@@ -64,7 +72,7 @@ public class ArizaKaydiController {
     @PostMapping("/kaydet")
     public String kaydet(ArizaKaydi arizaKaydi, HttpSession session) {
         Kullanici aktifKullanici = (Kullanici) session.getAttribute("aktifKullanici");
-        if (aktifKullanici == null) return "redirect:/login";
+        if (aktifKullanici == null || !"USER".equals(aktifKullanici.getRol())) return "redirect:/login";
 
         arizaKaydi.setBildirenKullanici(aktifKullanici);
         arizaKaydi.hesaplaOncelik(); 
@@ -73,19 +81,21 @@ public class ArizaKaydiController {
         if (arizaKaydi.getOncelikPuani() >= 80) {
             String konu = "DİKKAT! ACİL ARIZA - " + arizaKaydi.getUretimHatti() + " Hattı";
             String icerik = "Kritik bir arıza meydana gelmiştir.\n\n"
-                          + "Bildiren Personel: " + aktifKullanici.getAdSoyad() + " (Sicil: " + aktifKullanici.getSicilNo() + ")\n"
-                          + "Sorunlu Hat: " + arizaKaydi.getUretimHatti() + "\n"
-                          + "Detaylı Açıklama: " + arizaKaydi.getArizaAciklamasi() + "\n"
-                          + "Öncelik Puanı: " + arizaKaydi.getOncelikPuani() + "/100\n";
+                        + "Bildiren Personel: " + aktifKullanici.getAdSoyad() + " (Sicil: " + aktifKullanici.getSicilNo() + ")\n"
+                        + "Sorunlu Hat: " + arizaKaydi.getUretimHatti() + "\n"
+                        + "Detaylı Açıklama: " + arizaKaydi.getArizaAciklamasi() + "\n"
+                        + "Öncelik Puanı: " + arizaKaydi.getOncelikPuani() + "/100\n";
             emailService.acilDurumMailiGonder("yonetici.mailin@gmail.com", konu, icerik);
         }
         return "redirect:/calisan?basarili"; 
     }
 
+    // --- 2. YÖNETİCİ / TEKNİK MODU (Sadece Arızaları Görür, Düzenler, Çözer - Kullanıcı Ekleyemez) ---
     @GetMapping("/admin")
     public String adminEkrani(Model model, HttpSession session) {
         Kullanici kullanici = (Kullanici) session.getAttribute("aktifKullanici");
-        if (kullanici == null || !"ADMIN".equals(kullanici.getRol())) return "redirect:/login";
+        // Sadece TEKNIK rolü buraya girebilir (ADMIN buraya girmez, onun yeri super-admin)
+        if (kullanici == null || !"TEKNIK".equals(kullanici.getRol())) return "redirect:/login";
         List<ArizaKaydi> aktifKayitlar = arizaRepository.findByArizaDurumu("Aktif"); 
         model.addAttribute("kayitlar", aktifKayitlar);
         return "admin";
@@ -94,7 +104,7 @@ public class ArizaKaydiController {
     @GetMapping("/cozuldu/{id}")
     public String cozulduIsaretle(@PathVariable Long id, HttpSession session) {
         Kullanici kullanici = (Kullanici) session.getAttribute("aktifKullanici");
-        if (kullanici == null || !"ADMIN".equals(kullanici.getRol())) return "redirect:/login";
+        if (kullanici == null || !"TEKNIK".equals(kullanici.getRol())) return "redirect:/login";
         ArizaKaydi kayit = arizaRepository.findById(id).orElse(null);
         if(kayit != null) {
             kayit.setArizaDurumu("Çözüldü");
@@ -106,7 +116,7 @@ public class ArizaKaydiController {
     @GetMapping("/analiz")
     public String analizEkrani(Model model, HttpSession session) {
         Kullanici kullanici = (Kullanici) session.getAttribute("aktifKullanici");
-        if (kullanici == null || !"ADMIN".equals(kullanici.getRol())) return "redirect:/login";
+        if (kullanici == null || !"TEKNIK".equals(kullanici.getRol())) return "redirect:/login";
         List<ArizaKaydi> cozulmusKayitlar = arizaRepository.findByArizaDurumu("Çözüldü"); 
         model.addAttribute("gecmisKayitlar", cozulmusKayitlar);
         return "analiz";
@@ -115,7 +125,7 @@ public class ArizaKaydiController {
     @GetMapping("/duzenle/{id}")
     public String duzenleEkrani(@PathVariable Long id, Model model, HttpSession session) {
         Kullanici kullanici = (Kullanici) session.getAttribute("aktifKullanici");
-        if (kullanici == null || !"ADMIN".equals(kullanici.getRol())) return "redirect:/login";
+        if (kullanici == null || !"TEKNIK".equals(kullanici.getRol())) return "redirect:/login";
 
         ArizaKaydi kayit = arizaRepository.findById(id).orElse(null);
         if (kayit == null) return "redirect:/admin";
@@ -127,7 +137,7 @@ public class ArizaKaydiController {
     @PostMapping("/guncelle/{id}")
     public String arizaGuncelle(@PathVariable Long id, ArizaKaydi formVerisi, HttpSession session) {
         Kullanici kullanici = (Kullanici) session.getAttribute("aktifKullanici");
-        if (kullanici == null || !"ADMIN".equals(kullanici.getRol())) return "redirect:/login";
+        if (kullanici == null || !"TEKNIK".equals(kullanici.getRol())) return "redirect:/login";
 
         ArizaKaydi mevcutKayit = arizaRepository.findById(id).orElse(null);
         if (mevcutKayit != null) {
@@ -143,5 +153,32 @@ public class ArizaKaydiController {
             arizaRepository.save(mevcutKayit);
         }
         return "redirect:/admin";
+    }
+
+    // --- 3. SÜPER ADMIN MODU (Her Şeyi Görür, Kullanıcı Ekler, Siler) ---
+    @GetMapping("/admin/super-admin")
+    public String superAdminPaneli(Model model, HttpSession session) {
+        Kullanici kullanici = (Kullanici) session.getAttribute("aktifKullanici");
+        if (kullanici == null || !"ADMIN".equals(kullanici.getRol())) return "redirect:/login";
+        model.addAttribute("kayitlar", arizaRepository.findAll());
+        model.addAttribute("kullanicilar", kullaniciRepository.findAll());
+        model.addAttribute("yeniKullanici", new Kullanici());
+        return "super-admin";
+    }
+
+    @PostMapping("/admin/kullanici/kaydet")
+    public String kullaniciKaydet(@ModelAttribute Kullanici kullanici, HttpSession session) {
+        Kullanici aktifKullanici = (Kullanici) session.getAttribute("aktifKullanici");
+        if (aktifKullanici == null || !"ADMIN".equals(aktifKullanici.getRol())) return "redirect:/login";
+        kullaniciRepository.save(kullanici);
+        return "redirect:/admin/super-admin";
+    }
+
+    @GetMapping("/admin/kullanici/sil/{id}")
+    public String kullaniciSil(@PathVariable Long id, HttpSession session) {
+        Kullanici aktifKullanici = (Kullanici) session.getAttribute("aktifKullanici");
+        if (aktifKullanici == null || !"ADMIN".equals(aktifKullanici.getRol())) return "redirect:/login";
+        kullaniciRepository.deleteById(id);
+        return "redirect:/admin/super-admin";
     }
 }
